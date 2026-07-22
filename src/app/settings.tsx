@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
-import { demoProfileStore } from '../utils/tempOnboardingStore';
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -626,30 +625,19 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Account / Demo Actions */}
+        {/* Account actions */}
         <View style={styles.section}>
           <Pressable 
             style={styles.signOutBtn}
             onPress={async () => {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-              const isDemo = !user || (Platform.OS === 'web' && typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ysnap-demo') === '1');
-              if (isDemo) {
-                demoProfileStore.reset();
-                if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
-                  sessionStorage.removeItem('ysnap-demo');
-                }
-                router.replace('/(auth)/onboarding');
-              } else {
-                await supabase.auth.signOut();
-                queryClient.invalidateQueries({ queryKey: ['profile'] });
-                router.replace('/(auth)/onboarding');
-              }
+              await supabase.auth.signOut();
+              queryClient.invalidateQueries({ queryKey: ['profile'] });
+              router.replace('/(auth)/onboarding');
             }}
           >
             <Text style={styles.signOutText}>
-              {!user || (Platform.OS === 'web' && typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ysnap-demo') === '1') 
-                ? 'Exit Demo Mode' 
-                : 'Sign Out'}
+              Sign Out
             </Text>
           </Pressable>
         </View>

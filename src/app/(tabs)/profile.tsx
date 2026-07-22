@@ -14,8 +14,6 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { MotionScreen } from '../../components/MotionScreen';
 import { ConfirmationModal, DimensionalIcon } from '../../components';
-import { demoProfileStore } from '../../utils/tempOnboardingStore';
-import { clearDemoSession } from '../_layout';
 
 export default function ProfileTab() {
   const router = useRouter();
@@ -63,10 +61,6 @@ export default function ProfileTab() {
   const handleConfirmSignOut = async () => {
     setIsSigningOut(true);
     try {
-      // Clear local storage / session for demo
-      demoProfileStore.reset();
-      clearDemoSession();
-      
       // Invalidate and clear react-query cache
       queryClient.clear();
       

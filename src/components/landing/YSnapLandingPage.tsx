@@ -124,7 +124,7 @@ const faqs = [
   },
   {
     question: 'Can I use YSnap without creating an account?',
-    answer: 'The app includes guest access flow, but availability depends on the configured Supabase project settings. If guest access is unavailable, you can sign in or create an account.',
+    answer: 'Yes. Sign in or create an account to use YSnap and keep your activity synced securely.',
   },
   {
     question: 'What can the camera understand?',
@@ -614,7 +614,7 @@ function UsageGuideSection({ onSignUp }: { onSignUp: () => void }) {
   const { width } = useWindowDimensions();
   const mobile = width < 760;
   const guide = [
-    'Start as a guest when available, or create an account.',
+    'Create an account or sign in to begin.',
     'Select translation, camera, conversation, audio, or calorie tracking.',
     'Capture, upload, type, or speak depending on the feature.',
     'Review the result, then save, replay, or download where supported.',

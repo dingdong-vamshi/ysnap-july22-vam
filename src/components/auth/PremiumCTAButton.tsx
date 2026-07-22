@@ -9,6 +9,7 @@ interface PremiumCTAButtonProps {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
+  compact?: boolean;
   style?: ViewStyle;
 }
 
@@ -17,6 +18,7 @@ export function PremiumCTAButton({
   onPress,
   loading = false,
   disabled = false,
+  compact = false,
   style,
 }: PremiumCTAButtonProps) {
   const [pressed, setPressed] = useState(false);
@@ -37,6 +39,7 @@ export function PremiumCTAButton({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={[
         styles.outer,
+        compact && styles.compactOuter,
         hovered && styles.hovered,
         pressed && styles.pressed,
         isDisabled && styles.disabled,
@@ -46,69 +49,18 @@ export function PremiumCTAButton({
       <LinearGradient
         colors={isDisabled ? ['#D8D8DD', '#BFC0C6'] : ['#242329', '#111114', '#08080A']}
         locations={[0, 0.54, 1]}
-        style={styles.face}
+        style={[styles.face, compact && styles.compactFace]}
       >
         <View style={styles.topHighlight} />
-        <View style={styles.content}>
+        <View style={[styles.content, compact && styles.compactContent]}>
           {loading ? (
             <ActivityIndicator color={colors.textInverse} />
           ) : (
             <>
-              <Text style={styles.label}>{title}</Text>
-              <View style={[styles.arrowBubble, pressed && styles.arrowBubblePressed]}>
-                <Ionicons name="arrow-forward" size={22} color={colors.textInverse} />
+              <Text style={[styles.label, compact && styles.compactLabel]}>{title}</Text>
+              <View style={[styles.arrowBubble, compact && styles.compactArrowBubble, pressed && styles.arrowBubblePressed]}>
+                <Ionicons name="arrow-forward" size={compact ? 20 : 22} color={colors.textInverse} />
               </View>
-            </>
-          )}
-        </View>
-      </LinearGradient>
-    </Pressable>
-  );
-}
-
-export function PremiumSecondaryButton({
-  title,
-  onPress,
-  loading = false,
-  disabled = false,
-  style,
-}: PremiumCTAButtonProps) {
-  const [pressed, setPressed] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const isDisabled = disabled || loading;
-
-  return (
-    <Pressable
-      onPress={() => {
-        if (!isDisabled) onPress();
-      }}
-      onPressIn={() => !isDisabled && setPressed(true)}
-      onPressOut={() => setPressed(false)}
-      onHoverIn={() => !isDisabled && setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      disabled={isDisabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      style={[
-        styles.secondaryOuter,
-        hovered && styles.secondaryHovered,
-        pressed && styles.secondaryPressed,
-        isDisabled && styles.disabled,
-        style,
-      ]}
-    >
-      <LinearGradient colors={['#FFFFFF', '#FAFAFD']} style={styles.secondaryFace}>
-        <View style={styles.secondaryTopHighlight} />
-        <View style={styles.secondaryContent}>
-          {loading ? (
-            <ActivityIndicator color={colors.textPrimary} />
-          ) : (
-            <>
-              <View style={styles.secondaryIconBubble}>
-                <Ionicons name="sparkles-outline" size={18} color="#1877F2" />
-              </View>
-              <Text style={styles.secondaryLabel}>{title}</Text>
-              <Ionicons name="arrow-forward" size={19} color={colors.textMuted} />
             </>
           )}
         </View>
@@ -134,6 +86,15 @@ const styles = StyleSheet.create({
       } as any,
     }),
   },
+  compactOuter: {
+    minHeight: 50,
+    maxWidth: 350,
+    borderRadius: 25,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 18,
+    elevation: 6,
+  },
   face: {
     minHeight: 56,
     borderRadius: 28,
@@ -141,6 +102,10 @@ const styles = StyleSheet.create({
     borderColor: '#34343A',
     overflow: 'hidden',
     justifyContent: 'center',
+  },
+  compactFace: {
+    minHeight: 50,
+    borderRadius: 25,
   },
   topHighlight: {
     position: 'absolute',
@@ -160,6 +125,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
   },
+  compactContent: {
+    minHeight: 50,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+    gap: spacing.sm,
+  },
   label: {
     color: colors.textInverse,
     fontFamily: typography.button.fontFamily,
@@ -167,6 +138,10 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: '650' as any,
     letterSpacing: -0.15,
+  },
+  compactLabel: {
+    fontSize: 16,
+    lineHeight: 20,
   },
   arrowBubble: {
     width: 38,
@@ -177,6 +152,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.10)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
+  },
+  compactArrowBubble: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
   },
   arrowBubblePressed: {
     transform: [{ translateX: 2 }],
@@ -192,71 +172,5 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.62,
     shadowOpacity: 0.06,
-  },
-  secondaryOuter: {
-    width: '100%',
-    minHeight: 54,
-    borderRadius: 27,
-    shadowColor: '#0A0A0C',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.07,
-    shadowRadius: 20,
-    elevation: 4,
-    ...Platform.select({
-      web: {
-        cursor: 'pointer',
-        transition: 'transform 120ms ease, opacity 120ms ease, box-shadow 120ms ease',
-      } as any,
-    }),
-  },
-  secondaryFace: {
-    minHeight: 54,
-    borderRadius: 27,
-    borderWidth: 1,
-    borderColor: '#E6E6EB',
-    overflow: 'hidden',
-    justifyContent: 'center',
-  },
-  secondaryTopHighlight: {
-    position: 'absolute',
-    top: 1,
-    left: 18,
-    right: 18,
-    height: 1,
-    borderRadius: 1,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-  },
-  secondaryContent: {
-    minHeight: 54,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  secondaryIconBubble: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F1F6FF',
-    borderWidth: 1,
-    borderColor: '#E2ECFF',
-  },
-  secondaryLabel: {
-    color: colors.textPrimary,
-    fontFamily: typography.button.fontFamily,
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: '650' as any,
-    letterSpacing: -0.1,
-  },
-  secondaryHovered: {
-    transform: [{ translateY: -1 }],
-  },
-  secondaryPressed: {
-    transform: [{ translateY: 1 }, { scale: 0.992 }],
-    shadowOpacity: 0.045,
   },
 });

@@ -1,12 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
+import React, { useEffect } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { AppProviders } from '../providers/AppProviders';
 import { useAuth } from '../contexts/AuthContext';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { colors } from '../constants/colors';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
-import { demoProfileStore } from '../utils/tempOnboardingStore';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -36,53 +35,11 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.head.appendChild(style);
 }
 
-// Demo access intentionally lasts until the app is reloaded. Tab navigation can
-// drop URL parameters, so the auth guard must not depend on `demo=1` remaining.
-export let demoSessionActive = false;
-
-export function clearDemoSession() {
-  demoSessionActive = false;
-}
-
-function hasWebDemoSession() {
-  return Platform.OS === 'web' && typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ysnap-demo') === '1';
-}
-
 function RootLayoutContent() {
-  const { user, isLoading: authLoading, signInAnonymously } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const segments = useSegments() as string[];
   const router = useRouter();
-  const { demo } = useGlobalSearchParams<{ demo?: string }>();
-  if (demo === '1') {
-    demoSessionActive = true;
-    if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') sessionStorage.setItem('ysnap-demo', '1');
-  }
-  const isDemo = demoSessionActive || hasWebDemoSession();
-  const guestAttemptedRef = useRef(false);
-  const [isStartingGuest, setIsStartingGuest] = useState(false);
-
-  useEffect(() => {
-    if (authLoading || !isDemo || user || guestAttemptedRef.current) return;
-
-    guestAttemptedRef.current = true;
-    setIsStartingGuest(true);
-    signInAnonymously()
-      .then(({ error }) => {
-        if (!error) return;
-
-        // Do not leave users inside API-backed screens with only an in-memory
-        // demo profile. If hosted guest auth is disabled, recover to sign-in.
-        clearDemoSession();
-        demoProfileStore.reset();
-        router.replace({
-          pathname: '/(auth)/sign-in',
-          params: { reason: 'guest-access-unavailable' },
-        });
-      })
-      .finally(() => setIsStartingGuest(false));
-  }, [authLoading, isDemo, user, signInAnonymously, router]);
-
   // Load profile state to check onboarding progress
   const { data: profile, isLoading: profileLoading } = useQuery<any>({
     queryKey: ['profile', user?.id],
@@ -94,10 +51,9 @@ function RootLayoutContent() {
     enabled: !!user?.id,
   });
 
-  const demoProfile = isDemo ? demoProfileStore.get() : null;
-  const activeProfile = isDemo ? demoProfile : profile;
+  const activeProfile = profile;
 
-  const isTransitioning = (authLoading || isStartingGuest || (!!user && profileLoading)) && segments.join('/') !== 'auth/callback';
+  const isTransitioning = (authLoading || (!!user && profileLoading)) && segments.join('/') !== 'auth/callback';
 
   useEffect(() => {
     if (isTransitioning) return;
@@ -112,33 +68,7 @@ function RootLayoutContent() {
     const isPublicWebLanding = isWeb && segments.length === 0;
     const isAppEntryRoute = currentRoute === 'app';
 
-    // 1. Demo Mode
-    if (isDemo) {
-      const demoProfile = demoProfileStore.get();
-      if (!demoProfile || !demoProfile.onboarding_completed) {
-        // Enforce onboarding flow for demo users
-        const isLanguagesScreen = segments[1] === 'onboarding-languages';
-        const isPermissionsScreen = segments[1] === 'onboarding-permissions';
-        
-        if (!demoProfile?.native_language || !demoProfile?.primary_target_language) {
-          if (!isLanguagesScreen) {
-            router.replace('/(auth)/onboarding-languages');
-          }
-        } else {
-          if (!isPermissionsScreen) {
-            router.replace('/(auth)/onboarding-permissions');
-          }
-        }
-      } else {
-        // Onboarding completed, let them be in tabs
-        if (inAuthGroup || segments.length === 0) {
-          router.replace('/(tabs)');
-        }
-      }
-      return;
-    }
-
-    // 2. No Authenticated User
+    // 1. No Authenticated User
     if (!user) {
       if (isPublicWebLanding || isAppEntryRoute) {
         return;
@@ -154,7 +84,7 @@ function RootLayoutContent() {
       return;
     }
 
-    // 3. Authenticated User exists
+    // 2. Authenticated User exists
     if (activeProfile) {
       if (!activeProfile.onboarding_completed) {
         // Enforce post-auth setup screens flow
@@ -195,7 +125,7 @@ function RootLayoutContent() {
           queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
         });
     }
-  }, [user, profile, activeProfile, isTransitioning, segments, isDemo, queryClient]);
+  }, [user, profile, activeProfile, isTransitioning, segments, queryClient]);
 
   if (isTransitioning) {
     return (
@@ -207,12 +137,12 @@ function RootLayoutContent() {
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={!user && !isDemo}>
+      <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)/sign-in" />
         <Stack.Screen name="(auth)/sign-up" />
         <Stack.Screen name="(auth)/onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={!!user || isDemo}>
+      <Stack.Protected guard={!!user}>
         <Stack.Screen name="(auth)/onboarding-languages" />
         <Stack.Screen name="(auth)/onboarding-permissions" />
       </Stack.Protected>

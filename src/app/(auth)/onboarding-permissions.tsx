@@ -19,7 +19,6 @@ import {
   TactileButton,
   DimensionalIcon,
 } from '../../components';
-import { demoProfileStore } from '../../utils/tempOnboardingStore';
 import { 
   Mic as LucideMic, 
   Camera as LucideCamera, 
@@ -110,8 +109,7 @@ export default function OnboardingPermissionsScreen() {
   const handleComplete = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!user?.id) {
-      demoProfileStore.set({ onboarding_completed: true });
-      router.replace('/(tabs)');
+      router.replace('/(auth)/sign-in');
       return;
     }
 

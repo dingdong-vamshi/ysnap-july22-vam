@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
 
     const openRouterApiKey = await getSecret('OPENROUTER_API_KEY');
     if (!openRouterApiKey) {
-      return formatError("OPENROUTER_API_KEY is not configured", 500);
+      return formatError("AI transcription is not configured", 500);
     }
 
     const url = new URL(req.url);

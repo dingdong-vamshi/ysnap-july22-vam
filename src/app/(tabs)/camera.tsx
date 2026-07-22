@@ -23,7 +23,7 @@ import { StatusBar } from 'expo-status-bar';
 import { CameraView, useCameraPermissions, FlashMode } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Svg, { Circle, Rect } from 'react-native-svg';
@@ -163,6 +163,7 @@ export default function CameraScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const routeParams = useLocalSearchParams<{ mode?: string; arMode?: string; scanMode?: string }>();
 
   // Camera permissions
   const [permission, requestPermission] = useCameraPermissions();
@@ -180,6 +181,22 @@ export default function CameraScreen() {
   const [arLoadingStep, setARLoadingStep] = useState<ARLoadingStep>('Preparing image');
   const [savedARScans, setSavedARScans] = useState<string[]>([]);
   const [showARModePicker, setShowARModePicker] = useState(false);
+
+  useEffect(() => {
+    const requestedMode = Array.isArray(routeParams.mode) ? routeParams.mode[0] : routeParams.mode;
+    const requestedARMode = Array.isArray(routeParams.arMode)
+      ? routeParams.arMode[0]
+      : routeParams.arMode || (Array.isArray(routeParams.scanMode) ? routeParams.scanMode[0] : routeParams.scanMode);
+
+    if (requestedMode === 'ar') {
+      setMode('ar');
+    }
+
+    if (requestedARMode && AR_SCAN_MODES.some((item) => item.id === requestedARMode)) {
+      setMode('ar');
+      setARScanMode(requestedARMode as ARScanMode);
+    }
+  }, [routeParams.mode, routeParams.arMode, routeParams.scanMode]);
   
   // Selected dish details modal in Menu mode
   const [selectedDish, setSelectedDish] = useState<any | null>(null);
@@ -326,144 +343,6 @@ export default function CameraScreen() {
   });
   const targetLanguage = profile?.primary_target_language || 'en';
   const arEndpointName = process.env.EXPO_PUBLIC_AR_SCAN_ENDPOINT?.trim();
-  const isDevelopmentBuild = process.env.NODE_ENV !== 'production';
-
-  const createMockARResult = (scanMode: ARScanMode): ARScanResultBase => {
-    const sharedMockNote = 'Development mock result — configure the secure Gemini backend before using real AR analysis.';
-    const results: Record<ARScanMode, ARScanResultBase> = {
-      medical: {
-        mode: 'medical',
-        title: 'Possible visual skin irritation',
-        subtitle: 'This may resemble a mild rash pattern',
-        confidence: 72,
-        isMock: true,
-        summary: sharedMockNote,
-        sections: [
-          {
-            title: 'Possible visual match',
-            icon: 'medical-outline',
-            accent: '#7C5CE6',
-            bullets: [
-              'Redness or small bumps may visually resemble irritation.',
-              'AI confidence should be treated as uncertainty, not diagnosis.',
-              'Lighting, focus, and skin tone can change visual interpretation.',
-            ],
-          },
-          {
-            title: 'Common possible triggers',
-            icon: 'warning-outline',
-            accent: '#D97706',
-            bullets: ['New cosmetics or soaps', 'Friction, sweat, or fabric irritation', 'Environmental allergens'],
-          },
-          {
-            title: 'General care guidance',
-            icon: 'shield-checkmark-outline',
-            accent: '#39A96B',
-            bullets: ['Keep the area clean and avoid scratching.', 'Avoid newly introduced products until checked.', 'Seek medical help if symptoms spread, hurt, or persist.'],
-          },
-        ],
-        disclaimer:
-          'This AI result is for general information only and is not a medical diagnosis. Skin conditions can look similar. Consult a qualified healthcare professional for persistent, painful, spreading, severe, or concerning symptoms.',
-      },
-      coin: {
-        mode: 'coin',
-        title: 'Possible coin match',
-        subtitle: 'Country and denomination clues detected',
-        confidence: 78,
-        isMock: true,
-        summary: sharedMockNote,
-        sections: [
-          {
-            title: 'Overview',
-            icon: 'disc-outline',
-            accent: '#D69E2E',
-            bullets: ['Likely circulating coin with visible denomination marks.', 'Country, year, and mint marks need a clearer close-up for confidence.', 'Front/back details can be compared after retake.'],
-          },
-          {
-            title: 'Value guidance',
-            icon: 'cash-outline',
-            accent: '#39A96B',
-            bullets: ['Estimated value can vary based on authenticity, condition, mint year, mint mark, and collector demand.', 'Never treat visual AI output as a guaranteed appraisal.'],
-          },
-        ],
-      },
-      rock: {
-        mode: 'rock',
-        title: 'Possible rock/mineral match',
-        subtitle: 'Texture and color pattern analysis',
-        confidence: 69,
-        isMock: true,
-        summary: sharedMockNote,
-        sections: [
-          {
-            title: 'Identification clues',
-            icon: 'diamond-outline',
-            accent: '#7C6CD0',
-            bullets: ['Speckled texture may suggest a common igneous or sedimentary sample.', 'Mineral composition is approximate from image only.', 'Try natural light and include scale for better analysis.'],
-          },
-          {
-            title: 'Common use and formation',
-            icon: 'earth-outline',
-            accent: '#5B8DEF',
-            bullets: ['Formation depends on grain size, layers, and mineral mix.', 'Professional or lab testing is needed for accurate geological identification.'],
-          },
-        ],
-        disclaimer:
-          'Visual rock identification is approximate. Professional or laboratory testing may be required for accurate geological identification.',
-      },
-      plant: {
-        mode: 'plant',
-        title: 'Possible plant match',
-        subtitle: 'Leaf shape and growth pattern review',
-        confidence: 74,
-        isMock: true,
-        summary: sharedMockNote,
-        sections: [
-          {
-            title: 'Plant overview',
-            icon: 'leaf-outline',
-            accent: '#39A96B',
-            bullets: ['Leaf shape and color can help narrow the family.', 'Scientific name requires a clearer image of leaves, stem, flowers, or fruit.', 'Similar-looking plants may be visually close.'],
-          },
-          {
-            title: 'Basic care guidance',
-            icon: 'sunny-outline',
-            accent: '#D69E2E',
-            bullets: ['Check light exposure, soil moisture, and leaf condition.', 'Avoid consuming any plant based only on a photo match.'],
-          },
-        ],
-        disclaimer:
-          'Do not consume a plant based only on AI identification. Some toxic plants closely resemble edible species. Confirm with a qualified local expert.',
-      },
-      essay: {
-        mode: 'essay',
-        title: 'Essay draft workspace',
-        subtitle: 'Extract, review, then refine',
-        confidence: 80,
-        isMock: true,
-        summary: sharedMockNote,
-        extractedText: 'Technology is a useful servant but a dangerous master. Write an essay in 450–500 words expressing your views.',
-        essay:
-          'Technology is most helpful when people use it with clear purpose. It saves time, improves access to knowledge, and connects communities across distances. However, when technology begins to control attention, habits, and decisions, it can become harmful. A balanced life requires using digital tools wisely while protecting focus, creativity, privacy, and human relationships.',
-        sections: [
-          {
-            title: 'Essay settings',
-            icon: 'options-outline',
-            accent: '#5B8DEF',
-            bullets: ['Word count: 500', 'Tone: Balanced', 'Audience: General', 'Essay type: Argumentative'],
-          },
-          {
-            title: 'Responsible use',
-            icon: 'checkmark-done-outline',
-            accent: '#39A96B',
-            bullets: ['Review and fact-check before submitting.', 'Add your own examples and ideas.', 'Use the draft as support, not as a replacement for your work.'],
-          },
-        ],
-      },
-    };
-
-    return results[scanMode];
-  };
 
   const normalizeARResult = (payload: any, scanMode: ARScanMode): ARScanResultBase | null => {
     const raw = payload?.ar_result || payload?.arResult || payload?.result || payload;
@@ -536,22 +415,18 @@ export default function CameraScreen() {
       await stepDelay('Uploading');
       await stepDelay('Analysing');
 
-      let arResult: ARScanResultBase | null = null;
-      if (arEndpointName) {
-        const apiStart = Date.now();
-        const { data, error } = await callEdgeFunction<any>(arEndpointName, formData);
-        console.log('[AR Scan] AI processing completed in', Date.now() - apiStart, 'ms');
-        if (error) throw error;
-        arResult = normalizeARResult(data, arScanMode);
-        if (!arResult) {
-          console.error('[AR Scan] Invalid structured response:', data);
-          throw new Error('Invalid AR analysis response. Please try again.');
-        }
-      } else if (isDevelopmentBuild) {
-        await stepDelay('Identifying');
-        arResult = createMockARResult(arScanMode);
-      } else {
+      if (!arEndpointName) {
         throw new Error('AR analysis is not configured yet.');
+      }
+
+      const apiStart = Date.now();
+      const { data, error } = await callEdgeFunction<any>(arEndpointName, formData, { timeoutMs: 45000 });
+      console.log('[AR Scan] AI processing completed in', Date.now() - apiStart, 'ms');
+      if (error) throw error;
+      const arResult = normalizeARResult(data, arScanMode);
+      if (!arResult) {
+        console.error('[AR Scan] Invalid structured response:', data);
+        throw new Error('Invalid AR analysis response. Please try again.');
       }
 
       await stepDelay('Preparing results');

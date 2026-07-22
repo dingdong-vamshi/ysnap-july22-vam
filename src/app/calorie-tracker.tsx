@@ -148,7 +148,7 @@ const VALID_DETECTION_STATUSES: DetectionStatus[] = [
 const userMessageForError = (error: any) => {
   const message = String(error?.message || '');
   if (/timeout|aborted/i.test(message)) return 'The scan took too long. Please try again with a clearer photo.';
-  if (/configured|GEMINI_API_KEY|endpoint/i.test(message)) return 'Food analysis is not configured yet. Please connect the secure backend first.';
+  if (/configured|provider|OPENROUTER|endpoint/i.test(message)) return 'Food analysis is not configured yet. Please connect the secure backend first.';
   if (/analyse-food|function deployment|failed to send|network|fetch/i.test(message)) {
     return 'The food analysis backend is not reachable yet. Deploy the analyse-food Supabase Edge Function, then try again.';
   }
@@ -311,7 +311,7 @@ export default function CalorieTrackerScreen() {
       for (const stage of LOADING_STEPS.slice(2, 5)) await step(stage);
 
       if (endpointName) {
-        const { data, error } = await callEdgeFunction<any>(endpointName, formData);
+        const { data, error } = await callEdgeFunction<any>(endpointName, formData, { timeoutMs: 45000 });
         if (error) throw error;
         const normalized = normalizeAnalysis(data);
         await step('Preparing results');
@@ -481,7 +481,7 @@ export default function CalorieTrackerScreen() {
     setDetectedItems([]);
     setCapturedImage(null);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert(meal.isLocalOnly ? 'Saved on this device' : 'Meal Saved', meal.isLocalOnly ? 'Guest/fallback data is stored locally on this device only.' : 'Meal added to your daily tracker.');
+    Alert.alert(meal.isLocalOnly ? 'Saved on this device' : 'Meal Saved', meal.isLocalOnly ? 'Offline fallback data is stored locally on this device only.' : 'Meal added to your daily tracker.');
   };
 
   const deleteMeal = (id: string) => {

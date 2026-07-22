@@ -4,6 +4,7 @@ dist/
 .env
 .env.local
 .env.*.local
+.codex-local-backups/
 supabase/functions/.env
 supabase/functions/.env.local
 supabase/functions/.env.*.local

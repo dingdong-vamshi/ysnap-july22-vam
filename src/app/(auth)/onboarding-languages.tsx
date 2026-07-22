@@ -11,7 +11,7 @@ import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
 import { languages, getLanguageName } from '../../constants/languages';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { tempOnboardingStore, demoProfileStore } from '../../utils/tempOnboardingStore';
+import { tempOnboardingStore } from '../../utils/tempOnboardingStore';
 import { 
   OnboardingShell,
   OnboardingProgressHeader,
@@ -90,12 +90,7 @@ export default function OnboardingLanguagesScreen() {
   const handleNext = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!user?.id) {
-      demoProfileStore.set({
-        native_language: nativeLang,
-        primary_target_language: targetLang,
-        translation_purpose: purpose,
-      });
-      router.push('/(auth)/onboarding-permissions');
+      router.replace('/(auth)/sign-in');
       return;
     }
 

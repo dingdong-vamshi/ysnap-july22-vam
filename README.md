@@ -33,8 +33,8 @@ Fill in your client-safe Supabase credentials (never commit this file):
 - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Your Supabase Anon/Publishable Key
 - `EXPO_PUBLIC_APP_URL`: Local application URL (default: `http://localhost:8081`)
 - `EXPO_PUBLIC_AUTH_CALLBACK_PATH`: Auth callback path (default: `/auth/callback`)
-- `EXPO_PUBLIC_AR_SCAN_ENDPOINT`: Optional Supabase Edge Function name for structured AR Scan analysis. Leave blank locally to use clearly marked development mock results.
-- `EXPO_PUBLIC_CALORIE_SCAN_ENDPOINT`: Optional Supabase Edge Function name for Calorie Tracker food-image analysis. Leave blank locally to use clearly marked development mock results.
+- `EXPO_PUBLIC_AR_SCAN_ENDPOINT`: Supabase Edge Function name for structured AR Scan analysis. Default: `visual-analyse`.
+- `EXPO_PUBLIC_CALORIE_SCAN_ENDPOINT`: Supabase Edge Function name for Calorie Tracker food-image analysis. Default: `analyse-food`.
 
 ### Server-Side Secrets
 ElevenLabs voice generation and AI translation features rely on secrets configured in the remote Supabase project. These keys are kept secure and are **never** included in the repository or exposed to the Expo client app:

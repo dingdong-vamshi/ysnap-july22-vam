@@ -12,9 +12,9 @@ interface AuthState {
 interface AuthContextType extends AuthState {
   signUp: (email: string, password: string, options?: any) => Promise<{ data: any; error: AuthError | null }>;
   signIn: (email: string, password: string) => Promise<{ data: any; error: AuthError | null }>;
+  signInAnonymously: () => Promise<{ data: any; error: AuthError | null }>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
-  signInAnonymously: () => Promise<{ error: AuthError | null }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -65,6 +65,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { data, error };
   }, []);
 
+  const signInAnonymously = useCallback(async () => {
+    const { data, error } = await supabase.auth.signInAnonymously();
+    return { data, error };
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
   }, []);
@@ -74,13 +79,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error };
   }, []);
 
-  const signInAnonymously = useCallback(async () => {
-    const { error } = await supabase.auth.signInAnonymously();
-    return { error };
-  }, []);
-
   return (
-    <AuthContext.Provider value={{ ...state, signUp, signIn, signOut, resetPassword, signInAnonymously }}>
+    <AuthContext.Provider value={{ ...state, signUp, signIn, signInAnonymously, signOut, resetPassword }}>
       {children}
     </AuthContext.Provider>
   );

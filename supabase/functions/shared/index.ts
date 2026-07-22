@@ -1,4 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.42.0";
+import { getOpenRouterModels } from "./env.ts";
+export {
+  getElevenLabsDefaultVoiceId,
+  getOpenRouterModel,
+  getOpenRouterModels,
+  validateServerProviderConfig,
+} from "./env.ts";
 
 // CORS configuration
 export const corsHeaders = {
@@ -48,13 +55,36 @@ export async function verifyUser(req: Request): Promise<string> {
 export function formatError(error: any, status = 400): Response {
   console.error("API Error:", error);
   const message = error instanceof Error ? error.message : String(error);
+  const safeMessage = sanitizeProviderError(message);
   return new Response(
-    JSON.stringify({ error: message }),
+    JSON.stringify({ error: safeMessage }),
     {
       status,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     }
   );
+}
+
+export function sanitizeProviderError(message: string): string {
+  if (/api[_ -]?key|authorization|bearer|token|secret|credential/i.test(message)) {
+    return "The provider request could not be authenticated. Check the server-side provider configuration.";
+  }
+  if (/rate limit|429/i.test(message)) {
+    return "Too many provider requests. Please wait a moment and try again.";
+  }
+  if (/timed? out|timeout|504/i.test(message)) {
+    return "The provider request timed out. Please try again.";
+  }
+  if (/model|404|400/i.test(message) && /OpenRouter/i.test(message)) {
+    return "The configured AI model is unavailable. Check OPENROUTER_MODEL in the server environment.";
+  }
+  if (/ElevenLabs/i.test(message)) {
+    return "Voice generation is temporarily unavailable. Please try again.";
+  }
+  if (/OpenRouter|Gemini|Google/i.test(message)) {
+    return "AI generation is temporarily unavailable. Please try again.";
+  }
+  return message;
 }
 
 export function formatResponse(data: any, status = 200): Response {
@@ -126,6 +156,16 @@ export const GEMINI_FALLBACK_MODEL = "gemini-flash-lite-latest";
 export type GeneratedTextResult = {
   text: string;
   model: string;
+};
+
+export type OpenRouterVisionRequest = {
+  imageBytes: Uint8Array;
+  mimeType: string;
+  prompt: string;
+  systemInstruction?: string;
+  jsonMode?: boolean;
+  userId?: string;
+  maxTokens?: number;
 };
 
 const RETRYABLE_GEMINI_STATUSES = new Set([429, 500, 502, 503, 504]);
@@ -366,6 +406,112 @@ export async function generateMultimodalResult(
     ),
     model: GEMINI_FALLBACK_MODEL,
   };
+}
+
+function encodeBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function extractOpenRouterText(data: any, model: string): string {
+  const message = data?.choices?.[0]?.message;
+  const content = message?.content;
+  if (typeof content === "string" && content.trim()) return content.trim();
+  if (Array.isArray(content)) {
+    const text = content
+      .map((part: any) => typeof part?.text === "string" ? part.text : "")
+      .join("")
+      .trim();
+    if (text) return text;
+  }
+  throw new Error(`OpenRouter ${model} returned an empty response`);
+}
+
+async function requestOpenRouterVisionModel(
+  model: string,
+  apiKey: string,
+  request: OpenRouterVisionRequest,
+): Promise<string> {
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://ysnap.app",
+      "X-Title": "YSnap",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        ...(request.systemInstruction
+          ? [{ role: "system", content: request.systemInstruction }]
+          : []),
+        {
+          role: "user",
+          content: [
+            { type: "text", text: request.prompt },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${request.mimeType};base64,${encodeBase64(request.imageBytes)}`,
+              },
+            },
+          ],
+        },
+      ],
+      // Gemini 3.6 Flash currently advertises vision support through OpenRouter,
+      // but provider-side json_object mode can return empty/non-JSON content for
+      // image requests. The callers enforce JSON via prompt + validation instead.
+      temperature: 0.2,
+      max_tokens: request.maxTokens ?? 2200,
+      user: request.userId,
+    }),
+  });
+
+  const responseBody = await response.text();
+  if (!response.ok) {
+    let providerMessage = responseBody;
+    try {
+      providerMessage = JSON.parse(responseBody)?.error?.message || responseBody;
+    } catch {
+      // Preserve the provider's plain-text response.
+    }
+    const error = new Error(`OpenRouter ${model} vision request returned status ${response.status}: ${providerMessage}`);
+    (error as Error & { status?: number }).status = response.status;
+    throw error;
+  }
+
+  return extractOpenRouterText(JSON.parse(responseBody), model);
+}
+
+const RETRYABLE_OPENROUTER_STATUSES = new Set([408, 409, 429, 500, 502, 503, 504]);
+
+export async function requestOpenRouterVision(
+  request: OpenRouterVisionRequest,
+): Promise<GeneratedTextResult> {
+  const apiKey = await getSecret("OPENROUTER_API_KEY");
+  const models = getOpenRouterModels({ fast: true });
+  let lastError: Error | null = null;
+
+  for (const model of models) {
+    try {
+      return {
+        text: await requestOpenRouterVisionModel(model, apiKey, request),
+        model,
+      };
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      const status = (lastError as Error & { status?: number }).status;
+      if (!status || !RETRYABLE_OPENROUTER_STATUSES.has(status)) throw lastError;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  }
+
+  throw lastError || new Error("OpenRouter vision request failed");
 }
 
 /**

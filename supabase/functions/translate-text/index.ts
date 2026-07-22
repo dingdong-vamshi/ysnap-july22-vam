@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.42.0";
+import { getOpenRouterModels, sanitizeProviderError } from "../shared/index.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,7 +23,7 @@ async function parseJsonBody<T>(req: Request): Promise<T> {
 function formatError(error: unknown, status = 400): Response {
   console.error("API Error:", error);
   const message = error instanceof Error ? error.message : String(error);
-  return new Response(JSON.stringify({ error: message }), {
+  return new Response(JSON.stringify({ error: sanitizeProviderError(message) }), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
@@ -107,9 +108,7 @@ function safeParseAIJson<T extends Record<string, any>>(text: string, fieldTypes
 
 async function generateTextResult(prompt: string, systemInstruction: string, jsonMode = false, fast = false): Promise<{ text: string; model: string }> {
   const openRouterApiKey = await getSecret("OPENROUTER_API_KEY");
-  const models = fast
-    ? ["google/gemini-3.5-flash-lite", "google/gemini-3.5-flash", "google/gemini-3.1-flash-lite"]
-    : ["google/gemini-3.5-flash", "google/gemini-3.1-flash"];
+  const models = getOpenRouterModels({ fast });
   let lastError = "";
 
   for (const model of models) {
@@ -135,7 +134,7 @@ async function generateTextResult(prompt: string, systemInstruction: string, jso
 
     const responseBody = await response.text();
     if (!response.ok) {
-      lastError = `OpenRouter ${model} returned status ${response.status}: ${responseBody}`;
+      lastError = `OpenRouter ${model} returned status ${response.status}`;
       console.warn(lastError);
       if ([400, 404, 429, 500, 502, 503, 504].includes(response.status)) continue;
       throw new Error(lastError);
@@ -144,7 +143,7 @@ async function generateTextResult(prompt: string, systemInstruction: string, jso
     const data = JSON.parse(responseBody);
     const text = data.choices?.[0]?.message?.content?.trim();
     if (text) return { text, model };
-    lastError = `OpenRouter ${model} returned an empty response: ${responseBody}`;
+    lastError = `OpenRouter ${model} returned an empty response`;
   }
 
   throw new Error(lastError || "OpenRouter translation failed");

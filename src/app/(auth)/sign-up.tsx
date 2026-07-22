@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, TextInput, Pressable, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,11 +8,11 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '../../contexts/AuthContext';
 import { colors } from '../../constants/colors';
 import { typography } from '../../constants/typography';
-import { tempOnboardingStore, demoProfileStore } from '../../utils/tempOnboardingStore';
+import { tempOnboardingStore } from '../../utils/tempOnboardingStore';
 import { supabase } from '../../lib/supabase';
 import { useQueryClient } from '@tanstack/react-query';
 import { BrandMark, SuccessFeedback, TactileButton } from '../../components';
-import { PremiumCTAButton, PremiumSecondaryButton } from '../../components/auth/PremiumCTAButton';
+import { PremiumCTAButton } from '../../components/auth/PremiumCTAButton';
 import * as Linking from 'expo-linking';
 
 const AUTH_CALLBACK_URL = Linking.createURL('auth/callback');
@@ -26,7 +26,6 @@ function formatRetryTime(totalSeconds: number) {
 
 export default function SignUpScreen() {
   const router = useRouter();
-  const { reason } = useLocalSearchParams<{ reason?: string }>();
   const { signUp, signInAnonymously } = useAuth();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -48,32 +47,6 @@ export default function SignUpScreen() {
 
     return () => clearTimeout(timer);
   }, [signupRetrySeconds]);
-
-  const handleDemoMode = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setLoading(true);
-    try {
-      const { error } = await signInAnonymously();
-      if (error) throw error;
-      const tempChoices = tempOnboardingStore.get();
-      demoProfileStore.set({
-        onboarding_completed: false,
-        native_language: tempChoices?.native ?? 'en',
-        primary_target_language: tempChoices?.target ?? 'es',
-        translation_purpose: tempChoices?.purpose ?? 'travel',
-      });
-      router.replace({ pathname: '/(auth)/onboarding-languages', params: { demo: '1' } });
-    } catch (error: any) {
-      Alert.alert(
-        'Guest Access Unavailable',
-        error?.message === 'Anonymous sign-ins are disabled'
-          ? 'Guest access is not enabled for this project yet. Please create an account or sign in.'
-          : error?.message || 'Could not start a guest session.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const validate = () => {
     const newErrors: { displayName?: string; email?: string; password?: string; confirmPassword?: string } = {};
@@ -226,6 +199,42 @@ export default function SignUpScreen() {
     }
   };
 
+  const handleGuestAccess = async () => {
+    if (loading) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setLoading(true);
+    setFormError(null);
+    try {
+      const { data, error } = await signInAnonymously();
+      if (error) {
+        setFormError(error.message || 'Anonymous sign-in is not available yet.');
+        return;
+      }
+
+      const guestUser = data?.user;
+      if (guestUser?.id) {
+        await supabase
+          .from('profiles')
+          .upsert({
+            id: guestUser.id,
+            display_name: 'Guest',
+            native_language: 'en',
+            primary_target_language: 'es',
+            onboarding_completed: true,
+          } as any);
+        await queryClient.invalidateQueries({ queryKey: ['profile', guestUser.id] });
+      }
+
+      tempOnboardingStore.clear();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace('/(tabs)');
+    } catch (e: any) {
+      setFormError(e.message || 'Could not start a guest session.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <KeyboardAvoidingView 
       style={{ flex: 1 }} 
@@ -236,13 +245,6 @@ export default function SignUpScreen() {
         
         {/* Header */}
         <View style={styles.header}>
-          <View pointerEvents="none" style={styles.decorLayer}>
-            <View style={styles.loginGlow} />
-            <View style={styles.softRing} />
-            <View style={[styles.diamond, styles.diamondOne]} />
-            <View style={[styles.diamond, styles.diamondTwo]} />
-            <Ionicons name="sparkles" size={17} color="#82AFFF" style={styles.sparkleDecor} />
-          </View>
           <View style={styles.topRow}>
             <Pressable
               style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
@@ -399,12 +401,17 @@ export default function SignUpScreen() {
               onPress={handleSignUp}
             />
 
-            {reason !== 'guest-access-unavailable' && (
-              <PremiumSecondaryButton
-                title="Continue as guest"
-                onPress={handleDemoMode}
-              />
-            )}
+            <Pressable
+              onPress={handleGuestAccess}
+              disabled={loading}
+              style={({ pressed }) => [styles.guestButton, pressed && styles.pressed, loading && styles.disabledButton]}
+              accessibilityRole="button"
+              accessibilityLabel="Continue as guest"
+            >
+              <Ionicons name="sparkles-outline" size={18} color={colors.accentPurple} />
+              <Text style={styles.guestButtonText}>Continue as Guest</Text>
+            </Pressable>
+
           </View>
 
           <Text style={styles.legalText}>
@@ -449,49 +456,9 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   header: {
-    marginBottom: 20,
+    marginBottom: 24,
     position: 'relative',
   },
-  decorLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 190,
-  },
-  loginGlow: {
-    position: 'absolute',
-    alignSelf: 'center',
-    top: 62,
-    width: 190,
-    height: 118,
-    borderRadius: 95,
-    backgroundColor: 'rgba(24,119,242,0.07)',
-  },
-  softRing: {
-    position: 'absolute',
-    right: 54,
-    top: 78,
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    borderColor: 'rgba(130,175,255,0.15)',
-  },
-  diamond: {
-    position: 'absolute',
-    width: 9,
-    height: 9,
-    borderRadius: 2,
-    transform: [{ rotate: '45deg' }],
-    shadowColor: '#82AFFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-  },
-  diamondOne: { left: 54, top: 96, backgroundColor: '#DCE9FF' },
-  diamondTwo: { right: 104, top: 22, width: 7, height: 7, backgroundColor: '#EFEAFF' },
-  sparkleDecor: { position: 'absolute', left: 94, top: 148 },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -702,6 +669,24 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
   },
+  guestButton: {
+    minHeight: 50,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(124,108,208,0.22)',
+    backgroundColor: 'rgba(124,108,208,0.06)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  guestButtonText: {
+    fontSize: 15,
+    fontFamily: typography.captionMedium.fontFamily,
+    fontWeight: '700',
+    color: colors.accentPurple,
+  },
+  disabledButton: { opacity: 0.55 },
   rateLimitContent: {
     flex: 1,
     gap: 4,

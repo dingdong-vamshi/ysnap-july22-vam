@@ -8,6 +8,7 @@ import {
   verifyUser,
   safeParseAIJson,
   getSecret,
+  getOpenRouterModel,
 } from "../shared/index.ts";
 
 const MEDIA_BUCKET = "media";
@@ -68,7 +69,7 @@ async function requestOpenRouterVision(
   const base64Data = btoa(binary);
   const dataUrl = `data:${mimeType};base64,${base64Data}`;
 
-  const model = "google/gemini-3.5-flash";
+  const model = getOpenRouterModel();
   console.log(`Calling OpenRouter with model ${model}...`);
   
   try {
@@ -104,7 +105,7 @@ async function requestOpenRouterVision(
     });
 
     if (!response.ok) {
-      throw new Error(`OpenRouter responded with status ${response.status}: ${await response.text()}`);
+      throw new Error(`OpenRouter responded with status ${response.status}`);
     }
 
     const result = await response.json();
@@ -115,7 +116,7 @@ async function requestOpenRouterVision(
 
     return { text, model };
   } catch (e: any) {
-    console.error(`Failed call to OpenRouter Gemini 3.5 Flash:`, e.message);
+    console.error(`Failed call to OpenRouter vision model:`, e.message);
     throw e;
   }
 }

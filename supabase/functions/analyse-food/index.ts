@@ -2,9 +2,9 @@ import {
   checkRateLimit,
   formatError,
   formatResponse,
-  generateMultimodalResult,
   handleCors,
   logUsageEvent,
+  requestOpenRouterVision,
   safeParseAIJson,
   verifyUser,
 } from "../shared/index.ts";
@@ -244,13 +244,15 @@ Stage 2 nutrition rules:
 - Do not guess biryani, dal, rice, curry, or any dish unless it is clearly visible.`;
 
     const imageBytes = new Uint8Array(await file.arrayBuffer());
-    const generated = await generateMultimodalResult(
-      imageBytes,
-      file.type,
+    const generated = await requestOpenRouterVision({
       prompt,
       systemInstruction,
-      true,
-    );
+      imageBytes,
+      mimeType: file.type,
+      jsonMode: true,
+      userId,
+      maxTokens: 1800,
+    });
 
     const parsed = safeParseAIJson<FoodAnalysisResult>(generated.text, {
       status: "any",

@@ -10,6 +10,7 @@ import {
   logUsageEvent,
   verifyUser,
   getSecret,
+  getElevenLabsDefaultVoiceId,
   safeParseAIJson,
 } from "../shared/index.ts";
 
@@ -47,8 +48,8 @@ Deno.serve(async (req) => {
     const file = formData.get("file");
     const target = formData.get("target")?.toString().trim();
     const source = formData.get("source")?.toString().trim() || "auto";
-    let voiceId = formData.get("voice_id")?.toString().trim() ||
-      "21m00Tcm4TlvDq8ikWAM";
+    const defaultVoiceId = getElevenLabsDefaultVoiceId();
+    let voiceId = formData.get("voice_id")?.toString().trim() || defaultVoiceId;
     const requestedSessionId = formData.get("session_id")?.toString().trim();
     const requestedSessionType = formData.get("session_type")?.toString();
     const sessionType = requestedSessionType === "conversation" ? "conversation" : "voice";
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
     );
 
     // Default to the user's custom cloned voice if they have one and the request uses the default voice
-    if (voiceId === "21m00Tcm4TlvDq8ikWAM") {
+    if (voiceId === defaultVoiceId) {
       const { data: customVoice } = await supabase
         .from("voice_profiles")
         .select("provider_voice_id")

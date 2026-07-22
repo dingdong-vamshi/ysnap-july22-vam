@@ -8,6 +8,7 @@ import {
   checkRateLimit, 
   logUsageEvent,
   corsHeaders,
+  getElevenLabsDefaultVoiceId,
   getSecret
 } from "../shared/index.ts";
 
@@ -40,8 +41,9 @@ Deno.serve(async (req) => {
     );
 
     // Default to user's cloned voice if available and requested voice is default
-    let targetVoiceId = voiceId || "21m00Tcm4TlvDq8ikWAM";
-    if (targetVoiceId === "21m00Tcm4TlvDq8ikWAM") {
+    const defaultVoiceId = getElevenLabsDefaultVoiceId();
+    let targetVoiceId = voiceId || defaultVoiceId;
+    if (targetVoiceId === defaultVoiceId) {
       const { data: customVoice } = await supabase
         .from("voice_profiles")
         .select("provider_voice_id")

@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
   Animated,
-  Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -28,25 +28,27 @@ const slides = [
     key: 'snap-discover-understand',
     cta: "Let’s Get Started",
     image: require('../../../assets/onboarding/final-slide-1.png'),
+    position: 'top' as const,
   },
   {
     key: 'one-camera-unlimited-knowledge',
     cta: 'Continue',
     image: require('../../../assets/onboarding/final-slide-2.png'),
+    position: 'top' as const,
   },
   {
     key: 'ai-vision-assistant',
     cta: 'Start Exploring',
     image: require('../../../assets/onboarding/final-slide-3.png'),
+    position: 'top' as const,
   },
 ];
 
 export default function Onboarding() {
   const router = useRouter();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const pageWidth = Math.min(width, 480);
   const isNarrow = width < 360;
-  const isShort = height < 740;
   const scrollRef = useRef<ScrollView>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
   const [step, setStep] = useState(0);
@@ -73,7 +75,8 @@ export default function Onboarding() {
   };
 
   const handleMomentumEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+    const viewportWidth = event.nativeEvent.layoutMeasurement.width || pageWidth;
+    const next = Math.round(event.nativeEvent.contentOffset.x / viewportWidth);
     setStep(Math.max(0, Math.min(next, SLIDE_COUNT - 1)));
   };
 
@@ -81,33 +84,44 @@ export default function Onboarding() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
       <View style={[styles.phoneShell, { maxWidth: pageWidth }]}>
-        <Animated.ScrollView
-          ref={scrollRef as any}
-          horizontal
-          pagingEnabled
-          bounces={false}
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={handleMomentumEnd}
-          scrollEventThrottle={16}
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-            { useNativeDriver: false },
-          )}
-          style={styles.pager}
-        >
-          {slides.map((slide) => (
-            <View key={slide.key} style={[styles.slide, { width: pageWidth }]}>
-              <View style={[styles.imageFrame, { bottom: isShort ? 80 : 94 }]}>
-                <Image
-                  source={slide.image}
-                  resizeMode="contain"
-                  style={styles.slideImage}
-                  accessibilityIgnoresInvertColors
-                />
+        <View style={styles.artworkRegion}>
+          <Animated.ScrollView
+            ref={scrollRef as any}
+            horizontal
+            pagingEnabled
+            bounces={false}
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={handleMomentumEnd}
+            scrollEventThrottle={16}
+            onScroll={Animated.event(
+              [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+              { useNativeDriver: false },
+            )}
+            style={styles.pager}
+          >
+            {slides.map((slide) => (
+              <View key={slide.key} style={[styles.slide, { width: pageWidth }]}>
+                <View style={styles.slideImageFrame}>
+                  <Image
+                    source={slide.image}
+                    contentFit="cover"
+                    contentPosition={slide.position}
+                    style={styles.slideImage}
+                  />
+                </View>
               </View>
-            </View>
-          ))}
-        </Animated.ScrollView>
+            ))}
+          </Animated.ScrollView>
+        </View>
+
+        <View style={[styles.ctaRegion, isNarrow && styles.ctaRegionNarrow]}>
+          <PremiumCTAButton
+            title={slides[step].cta}
+            onPress={handleNext}
+            compact
+            style={styles.onboardingCta}
+          />
+        </View>
 
         <View pointerEvents="box-none" style={styles.controlsLayer}>
           <View style={[styles.topNav, isNarrow && styles.topNavNarrow]}>
@@ -134,10 +148,6 @@ export default function Onboarding() {
               <Ionicons name="arrow-forward" size={isNarrow ? 17 : 19} color={colors.textPrimary} />
             </Pressable>
           </View>
-
-          <View style={[styles.ctaWrap, isNarrow && styles.ctaWrapNarrow]}>
-            <PremiumCTAButton title={slides[step].cta} onPress={handleNext} />
-          </View>
         </View>
       </View>
     </SafeAreaView>
@@ -159,18 +169,18 @@ const styles = StyleSheet.create({
   pager: {
     flex: 1,
   },
+  artworkRegion: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
   slide: {
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  imageFrame: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 94,
-    alignItems: 'center',
-    justifyContent: 'center',
+  slideImageFrame: {
+    flex: 1,
+    minHeight: 0,
     overflow: 'hidden',
   },
   slideImage: {
@@ -178,12 +188,16 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   controlsLayer: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   topNav: {
     position: 'absolute',
     top: Platform.OS === 'web' ? 12 : 8,
-    left: 26,
+    left: 6,
     right: 26,
     zIndex: 5,
     flexDirection: 'row',
@@ -191,13 +205,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   topNavNarrow: {
-    left: 18,
+    left: 6,
     right: 18,
   },
   navCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.94)',
     borderWidth: 1,
     borderColor: '#ECECF1',
@@ -210,13 +224,13 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   navCircleNarrow: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   navCircleGhost: {
-    width: 54,
-    height: 54,
+    width: 44,
+    height: 44,
   },
   skipPill: {
     minHeight: 50,
@@ -249,17 +263,21 @@ const styles = StyleSheet.create({
   skipTextNarrow: {
     fontSize: 16,
   },
-  ctaWrap: {
-    position: 'absolute',
-    left: 28,
-    right: 28,
-    bottom: Platform.OS === 'ios' ? 18 : 16,
-    zIndex: 6,
+  ctaRegion: {
+    flexShrink: 0,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 16 : 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
   },
-  ctaWrapNarrow: {
-    left: 20,
-    right: 20,
-    bottom: 14,
+  ctaRegionNarrow: {
+    paddingTop: 8,
+    paddingBottom: 12,
+  },
+  onboardingCta: {
+    width: '82%',
+    maxWidth: 320,
   },
   pressed: {
     opacity: 0.7,

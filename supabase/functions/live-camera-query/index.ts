@@ -7,7 +7,8 @@ import {
   checkRateLimit, 
   GEMINI_MODEL,
   logUsageEvent,
-  getSecret
+  getSecret,
+  getOpenRouterModel
 } from "../shared/index.ts";
 
 async function generateMultimodal(
@@ -17,7 +18,7 @@ async function generateMultimodal(
   systemInstruction?: string
 ): Promise<string> {
   const geminiApiKey = await getSecret('GEMINI_API_KEY').catch(() => '');
-  const openRouterApiKey = Deno.env.get('OPENROUTER_API_KEY');
+  const openRouterApiKey = await getSecret('OPENROUTER_API_KEY').catch(() => '');
 
   const base64Data = btoa(
     new Uint8Array(imageBytes).reduce((data, byte) => data + String.fromCharCode(byte), "")
@@ -74,7 +75,7 @@ async function generateMultimodal(
           "X-Title": "YSnap App"
         },
         body: JSON.stringify({
-          model: "google/gemini-3.5-flash",
+          model: getOpenRouterModel(),
           messages: [
             ...(systemInstruction ? [{ role: "system", content: systemInstruction }] : []),
             {
@@ -94,8 +95,7 @@ async function generateMultimodal(
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`OpenRouter API returned status ${response.status}: ${errorText}`);
+        throw new Error(`OpenRouter API returned status ${response.status}`);
       }
 
       const data = await response.json();
@@ -104,11 +104,12 @@ async function generateMultimodal(
       throw new Error("Empty response from OpenRouter API");
     } catch (err) {
       console.error("OpenRouter Multimodal failed:", err);
-      throw new Error("Both Gemini and OpenRouter multimodal calls failed: " + err.message);
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error("Both Gemini and OpenRouter multimodal calls failed: " + message);
     }
   }
 
-  throw new Error("Credentials missing: Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is available");
+  throw new Error("AI provider credentials are not configured");
 }
 
 Deno.serve(async (req) => {

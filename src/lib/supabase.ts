@@ -19,12 +19,22 @@ try {
   );
 }
 
+const isLocalSupabaseUrl =
+  parsedSupabaseUrl.protocol === 'http:' &&
+  (
+    parsedSupabaseUrl.hostname === 'localhost' ||
+    parsedSupabaseUrl.hostname === '127.0.0.1' ||
+    parsedSupabaseUrl.hostname.startsWith('192.168.') ||
+    parsedSupabaseUrl.hostname.startsWith('10.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(parsedSupabaseUrl.hostname)
+  );
+
 if (
-  parsedSupabaseUrl.protocol !== 'https:' ||
+  (parsedSupabaseUrl.protocol !== 'https:' && !isLocalSupabaseUrl) ||
   !parsedSupabaseUrl.hostname
 ) {
   throw new Error(
-    'EXPO_PUBLIC_SUPABASE_URL must be a valid HTTPS project URL'
+    'EXPO_PUBLIC_SUPABASE_URL must be a valid HTTPS project URL, or a localhost/private-network URL for local development'
   );
 }
 
@@ -89,8 +99,6 @@ if (Platform.OS !== 'web') {
   });
 }
 
-let anonymousSessionPromise: Promise<Session> | null = null;
-
 export class AuthenticationRequiredError extends Error {
   readonly code = 'AUTHENTICATION_REQUIRED';
 
@@ -134,10 +142,11 @@ async function readFunctionError(error: unknown, functionName = 'edge-function')
     const payload = await response.json() as { error?: string; message?: string };
     const providerMessage = payload.error || payload.message;
     if (providerMessage) {
-      if (providerMessage.includes('ELEVENLABS_API_KEY is not configured')) {
+      const normalizedProviderMessage = providerMessage.toLowerCase();
+      if (normalizedProviderMessage.includes('voice services are not configured')) {
         return new Error('Voice services are not configured in Supabase yet. Add the voice service secret key and try again.');
       }
-      if (providerMessage.includes('GEMINI_API_KEY is not configured')) {
+      if (normalizedProviderMessage.includes('translation services are not configured')) {
         return new Error('Translation services are not configured in Supabase yet. Add the Gemini secret and try again.');
       }
       if (providerMessage.includes('high demand') || providerMessage.includes('status 503')) {
@@ -157,32 +166,7 @@ async function getOrCreateFunctionSession(): Promise<Session> {
   if (sessionError) throw sessionError;
   if (sessionData.session) return sessionData.session;
 
-  // Demo users still need a real Supabase identity so Edge Functions and RLS
-  // can securely persist their translations. Reuse one in-flight request to
-  // avoid creating multiple anonymous identities when screens load together.
-  if (!anonymousSessionPromise) {
-    anonymousSessionPromise = supabase.auth
-      .signInAnonymously({
-        options: {
-          data: { display_name: 'YSnap Guest' },
-        },
-      })
-      .then(({ data, error }) => {
-        if (error || !data.session) {
-          throw new AuthenticationRequiredError(
-            error?.message === 'Anonymous sign-ins are disabled'
-              ? 'Guest access is not enabled yet. Please sign in to translate.'
-              : error?.message || 'Please sign in to translate.',
-          );
-        }
-        return data.session;
-      })
-      .finally(() => {
-        anonymousSessionPromise = null;
-      });
-  }
-
-  return anonymousSessionPromise;
+  throw new AuthenticationRequiredError('Please sign in to continue.');
 }
 
 /**
