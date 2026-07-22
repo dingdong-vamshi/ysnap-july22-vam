@@ -17,6 +17,8 @@ supabase/.temp/
 *.mobileprovision
 *.orig.*
 web-build/
+vercel-dist/
+.vercel/
 tmp/
 ios/
 android/
